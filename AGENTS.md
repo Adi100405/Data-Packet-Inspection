@@ -1,0 +1,38 @@
+# AGENTS.md — DPI Engine Project Tracker & Handoff Guide
+
+This file tracks completed milestones, architecture conventions, verification commands, and next steps so any coding agent can pick up seamlessly if context or credits reset.
+
+## Project Overview
+- **Goal:** Pure-Python 3.13+ Deep Packet Inspection (DPI) engine inspired by `perryvegehan/Packet_analyzer`, using zero external runtime dependencies (`struct`, `socket`, `threading`, `queue`, `ipaddress`, `zlib`, `argparse`, `json`).
+- **Design Spec:** [docs/superpowers/specs/2025-07-08-dpi-engine-design.md](docs/superpowers/specs/2025-07-08-dpi-engine-design.md)
+- **Implementation Plan:** [docs/superpowers/plans/2025-07-08-dpi-engine-implementation.md](docs/superpowers/plans/2025-07-08-dpi-engine-implementation.md)
+
+## Workflow Rules (Mandatory)
+1. Work in **small milestones** (Tasks 1–8 in the implementation plan).
+2. Follow TDD per milestone: failing test -> verify fail -> minimal implementation -> verify pass.
+3. **Update this `AGENTS.md` after every milestone** with completed files, test results, and exact next milestone.
+4. **ALWAYS ask the user for permission before `git commit` and `git push`.** Never commit or push automatically.
+5. Local repository uses **SHA-256 Git object format** (`object-format=sha256`) tracking `origin/main` at `https://github.com/Adi100405/Data-Packet-Inspection.git`.
+
+## Environment & Test Command
+- Python: `3.13.14`
+- Test runner (once Milestone 1 creates `.venv`): `.venv\Scripts\python -m pytest -v`
+
+## Milestone Status
+
+| Milestone | Scope | Status | Verification |
+|---|---|---|---|
+| **M0** | Git SHA-256 init, Design Spec, Implementation Plan, `AGENTS.md` | Done | Spec & plan reviewed |
+| **M1** | Scaffolding (`pyproject.toml`, `.gitignore`, `.venv`) & `models.py` | Done | `tests/test_models.py` (3/3 passed) |
+| **M2** | Endianness-aware PCAP I/O (`pcap.py`) | Pending | — |
+| **M3** | Layer 2–4 Binary Packet Parser (`parser.py`) | Pending | — |
+| **M4** | Layer 7 Inspectors & App Classifier (`inspector.py`) | Pending | — |
+| **M5** | Rule Manager (`rules.py`) & Bidirectional Flow Table (`flow_table.py`) | Pending | — |
+| **M6** | Single-Threaded & Multi-Threaded LB→FP Pipelines (`pipeline.py`) | Pending | — |
+| **M7** | Reporting (`report.py`) & CLI (`cli.py`) | Pending | — |
+| **M8** | Test PCAP Generator, Benchmark Script & Portfolio `README.md` | Pending | — |
+
+## Current State & Next Action
+- **Completed:** M0 (design spec, implementation plan) and M1 (`pyproject.toml`, `.gitignore`, `.venv` with `pytest`, `src/dpi_engine/__init__.py`, `src/dpi_engine/models.py`, `tests/test_models.py`).
+- **Latest Test Run:** `.venv\Scripts\python -m pytest -v` -> `3 passed in 0.17s`.
+- **Next Action:** Execute Milestone 2 (`src/dpi_engine/pcap.py` + `tests/test_pcap.py`).
