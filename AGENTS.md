@@ -25,7 +25,7 @@ This file tracks completed milestones, architecture conventions, verification co
 | **M0** | Git SHA-256 init, Design Spec, Implementation Plan, `AGENTS.md` | Done | Spec & plan reviewed |
 | **M1** | Scaffolding (`pyproject.toml`, `.gitignore`, `.venv`) & `models.py` | Done | `tests/test_models.py` (3/3 passed) |
 | **M2** | Endianness-aware PCAP I/O (`pcap.py`) | Done | `tests/test_pcap.py` (6/6 passed, suite 9/9) |
-| **M3** | Layer 2–4 Binary Packet Parser (`parser.py`) | Pending | — |
+| **M3** | Layer 2–4 Binary Packet Parser (`parser.py`) | Done | `tests/test_parser.py` (5/5 passed, suite 14/14) |
 | **M4** | Layer 7 Inspectors & App Classifier (`inspector.py`) | Pending | — |
 | **M5** | Rule Manager (`rules.py`) & Bidirectional Flow Table (`flow_table.py`) | Pending | — |
 | **M6** | Single-Threaded & Multi-Threaded LB→FP Pipelines (`pipeline.py`) | Pending | — |
@@ -33,6 +33,6 @@ This file tracks completed milestones, architecture conventions, verification co
 | **M8** | Test PCAP Generator, Benchmark Script & Portfolio `README.md` | Pending | — |
 
 ## Current State & Next Action
-- **Completed:** M0, M1 (`models.py`), and M2 (`src/dpi_engine/pcap.py`, `tests/test_pcap.py`).
-- **Latest Test Run:** `.venv\Scripts\python -m pytest -v` -> `9 passed in 0.23s`.
-- **Next Action:** Ask user permission to commit & push M2, then execute Milestone 3 (`src/dpi_engine/parser.py` + `tests/test_parser.py`).
+- **Completed:** M0, M1 (`models.py`), M2 (`pcap.py`), and M3 (`src/dpi_engine/parser.py`, `tests/test_parser.py`).
+- **Latest Test Run:** `.venv\Scripts\python -m pytest -v` -> `14 passed in 0.25s`.
+- **Next Action:** Ask user permission to commit & push M3, then execute Milestone 4 (`src/dpi_engine/inspector.py` + `tests/test_inspector.py`).
