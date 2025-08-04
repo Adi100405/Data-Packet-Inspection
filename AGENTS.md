@@ -27,12 +27,12 @@ This file tracks completed milestones, architecture conventions, verification co
 | **M2** | Endianness-aware PCAP I/O (`pcap.py`) | Done | `tests/test_pcap.py` (6/6 passed, suite 9/9) |
 | **M3** | Layer 2–4 Binary Packet Parser (`parser.py`) | Done | `tests/test_parser.py` (5/5 passed, suite 14/14) |
 | **M4** | Layer 7 Inspectors & App Classifier (`inspector.py`) | Done | `tests/test_inspector.py` (4/4 passed, suite 18/18) |
-| **M5** | Rule Manager (`rules.py`) & Bidirectional Flow Table (`flow_table.py`) | Pending | — |
+| **M5** | Rule Manager (`rules.py`) & Bidirectional Flow Table (`flow_table.py`) | Done | `tests/test_rules.py` + `tests/test_flow_table.py` (4/4 passed, suite 22/22) |
 | **M6** | Single-Threaded & Multi-Threaded LB→FP Pipelines (`pipeline.py`) | Pending | — |
 | **M7** | Reporting (`report.py`) & CLI (`cli.py`) | Pending | — |
 | **M8** | Test PCAP Generator, Benchmark Script & Portfolio `README.md` | Pending | — |
 
 ## Current State & Next Action
-- **Completed:** M0–M3, and M4 (`src/dpi_engine/inspector.py`, `tests/test_inspector.py`).
-- **Latest Test Run:** `.venv\Scripts\python -m pytest -v` -> `18 passed in 0.15s`.
-- **Next Action:** Ask user permission to commit & push M4, then execute Milestone 5 (`src/dpi_engine/rules.py`, `src/dpi_engine/flow_table.py`, `tests/test_rules.py`, `tests/test_flow_table.py`).
+- **Completed:** M0–M4, and M5 (`src/dpi_engine/rules.py`, `src/dpi_engine/flow_table.py`, `tests/test_rules.py`, `tests/test_flow_table.py`).
+- **Latest Test Run:** `.venv\Scripts\python -m pytest -v` -> `22 passed in 0.17s`.
+- **Next Action:** Ask user permission to commit & push M5, then execute Milestone 6 (`src/dpi_engine/pipeline.py`, `tests/conftest.py`, `tests/test_engines.py`).
