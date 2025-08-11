@@ -66,6 +66,10 @@ DPI/
 │       ├── inspector.py            # TLS SNI, HTTP Host, DNS QNAME extractors + sni/domain -> AppType mapping
 │       ├── rules.py                # RuleManager (IP/CIDR, AppType, domain rules; JSON loader + CLI merge)
 │       ├── flow_table.py           # FlowTable & PacketProcessor shared by single-threaded and FastPath workers
+│       ├── processing.py           # Shared inspection core: PacketProcessor, routing hash, stats aggregation
+│       ├── queues.py               # Bounded queue graph & cancellation/stall-aware transport
+│       ├── workers.py              # Pipeline worker graph: OutputWriter, FastPath, LoadBalancer
+│       ├── runtime.py              # Worker run state & thread lifecycle (start, join, require_stopped)
 │       ├── pipeline.py             # SingleThreadedEngine & MultiThreadedEngine (Reader -> LBs -> FPs -> Writer)
 │       ├── report.py               # Report builder, terminal ASCII/Unicode formatter, JSON exporter
 │       └── cli.py                  # argparse entrypoint (`dpi-engine`)
@@ -80,6 +84,10 @@ DPI/
     ├── test_rules.py
     ├── test_flow_table.py
     ├── test_engines.py
+    ├── test_pipeline_failures.py
+    ├── test_pipeline_shutdown.py
+    ├── test_queues.py
+    ├── test_runtime.py
     └── test_cli.py
 ```
 
@@ -163,8 +171,11 @@ DPI/
   - Shutdown & error handling:
     - Reader pushes `None` sentinel to each LB queue on EOF.
     - Each LB pushes `None` to each of its assigned FP queues upon receiving `None`, then exits.
-    - Main joins all LBs, joins all FPs, pushes `None` to `output_queue`, joins `OutputWriter`, closes reader/writer, and aggregates `FlowTable`s + per-worker stats into `ProcessingReport`.
-    - Any worker exception is captured and re-raised cleanly after teardown so threads never deadlock.
+    - Main joins all LBs, joins all FPs, pushes `None` to `output_queue`, joins `OutputWriter`, closes reader/writer, and aggregates `FlowTable`s + per-worker stats into `EngineResult`.
+    - Any worker exception — including `BaseException` — is captured and re-raised cleanly after teardown so threads never deadlock. Every queue operation is bounded and cancellation-aware, so a failing worker unblocks its producers and consumers instead of leaving them parked on a full queue.
+    - A shared `threading.Event` cancels the whole pipeline on the first worker failure; the original exception object is re-raised after cleanup, and workers that survive the 5s cancel deadline are named in the raised error (as an exception note on the original failure, or as a `PipelineStalled` when there is no primary failure).
+    - Every hand-off put carries a wall-clock `stall_timeout` budget (default 60s, configurable, must be finite and positive) so a stage that stops making progress raises `PipelineStalled` naming the exact stage instead of hanging or silently dropping a forwarded packet.
+    - `PipelineStage` names every point where progress can stop: the reader dispatch, the LB→FP hand-off, the LB EOF fan-out, the FP→output hand-off, the orchestrator EOF pushes, the three worker-join steps (`load-balancer-join`, `fast-path-join`, `output-writer-join`), and the final teardown (`worker-teardown`). A worker that refuses to return is reported with its stage and its thread name, never silently ignored.
 
 ### CLI & Reporting (`cli.py`, `report.py`)
 - **CLI flags (`dpi-engine`):**

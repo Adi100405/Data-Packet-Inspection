@@ -314,8 +314,16 @@ Expected: PASS.
 
 **Files:**
 - Create: `src/dpi_engine/pipeline.py`
+- Create: `src/dpi_engine/processing.py` (shared inspection core)
+- Create: `src/dpi_engine/queues.py` (bounded queue graph & cancellation/stall-aware transport)
+- Create: `src/dpi_engine/workers.py` (worker graph)
+- Create: `src/dpi_engine/runtime.py` (run state & thread lifecycle)
 - Create: `tests/conftest.py`
 - Test: `tests/test_engines.py`
+- Test: `tests/test_pipeline_failures.py`
+- Test: `tests/test_pipeline_shutdown.py`
+- Test: `tests/test_queues.py`
+- Test: `tests/test_runtime.py`
 - Modify: `AGENTS.md`
 
 **Interfaces:**
@@ -323,7 +331,7 @@ Expected: PASS.
 - Produces in `dpi_engine.pipeline`:
   - `EngineResult(stats: DPIStats, thread_stats: ThreadStats, connections: list[Connection], elapsed_sec: float, mode: str, num_lbs: int, fps_per_lb: int, active_rules: list[str])`
   - `SingleThreadedEngine(rules: RuleManager).run(input_pcap: Path, output_pcap: Path) -> EngineResult`
-  - `MultiThreadedEngine(rules: RuleManager, num_lbs: int = 2, fps_per_lb: int = 2, queue_size: int = 1024).run(input_pcap: Path, output_pcap: Path) -> EngineResult`
+  - `MultiThreadedEngine(rules: RuleManager, num_lbs: int = 2, fps_per_lb: int = 2, queue_size: int = 1024, stall_timeout: float | None = None).run(input_pcap: Path, output_pcap: Path) -> EngineResult`
 
 - [ ] **Step 1: Create `tests/conftest.py` with synthetic PCAP/packet builders and write failing tests in `tests/test_engines.py`**
 
@@ -340,7 +348,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement `src/dpi_engine/pipeline.py`**
 
-Implement `EngineResult`, `SingleThreadedEngine`, and `MultiThreadedEngine` with bounded `queue.Queue`, independent LB/FP hash bits (`h % num_lbs` and `(h // num_lbs) % fps_per_lb`), sentinel `None` shutdown, and exception capture/re-raise.
+Implement `EngineResult`, `SingleThreadedEngine`, and `MultiThreadedEngine` with bounded `queue.Queue`, independent LB/FP hash bits (`h % num_lbs` and `(h // num_lbs) % fps_per_lb`), sentinel `None` shutdown, and exception capture/re-raise. Every hand-off put carries a `stall_timeout` budget and raises `PipelineStalled` naming the stage when a stage stops making progress; any worker failure (including `BaseException`) cancels the shared run and the original exception is re-raised after cleanup.
 
 - [ ] **Step 4: Run test to verify it passes**
 

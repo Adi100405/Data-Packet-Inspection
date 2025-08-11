@@ -11,6 +11,11 @@ from dpi_engine.models import (
     RawPacket,
     ThreadStats,
 )
+from dpi_engine.pipeline import (
+    EngineResult,
+    MultiThreadedEngine,
+    SingleThreadedEngine,
+)
 
 __version__ = "0.1.0"
 
@@ -19,10 +24,13 @@ __all__ = [
     "Connection",
     "ConnectionState",
     "DPIStats",
+    "EngineResult",
     "FiveTuple",
+    "MultiThreadedEngine",
     "PacketAction",
     "ParsedPacket",
     "RawPacket",
+    "SingleThreadedEngine",
     "ThreadStats",
     "__version__",
 ]
