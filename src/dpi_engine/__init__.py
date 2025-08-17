@@ -16,6 +16,11 @@ from dpi_engine.pipeline import (
     MultiThreadedEngine,
     SingleThreadedEngine,
 )
+from dpi_engine.report import (
+    build_report_dict,
+    format_terminal_report,
+    write_json_report,
+)
 
 __version__ = "0.1.0"
 
@@ -33,4 +38,7 @@ __all__ = [
     "SingleThreadedEngine",
     "ThreadStats",
     "__version__",
+    "build_report_dict",
+    "format_terminal_report",
+    "write_json_report",
 ]
