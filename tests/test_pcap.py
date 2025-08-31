@@ -4,7 +4,13 @@ from pathlib import Path
 import pytest
 
 from dpi_engine.models import RawPacket
-from dpi_engine.pcap import PcapGlobalHeader, PcapReader, PcapWriter
+from dpi_engine.pcap import (
+    PcapFormatError,
+    PcapGlobalHeader,
+    PcapReader,
+    PcapStateError,
+    PcapWriter,
+)
 
 
 @pytest.mark.parametrize(
@@ -68,32 +74,46 @@ def test_pcap_empty_capture_and_default_writer(tmp_path: Path):
 def test_pcap_rejects_invalid_magic_linktype_and_truncation(tmp_path: Path):
     bad_magic = tmp_path / "bad_magic.pcap"
     bad_magic.write_bytes(b"NOTAPCAP" + b"\x00" * 16)
-    with pytest.raises(ValueError, match="magic"):
+    with pytest.raises(PcapFormatError, match="magic") as magic_error:
         with PcapReader(bad_magic):
             pass
+    assert magic_error.value.path == bad_magic
+    assert "unsupported magic" in magic_error.value.detail
 
     short_ghdr = tmp_path / "short_ghdr.pcap"
     short_ghdr.write_bytes(b"\xd4\xc3\xb2\xa1\x02\x00")
-    with pytest.raises(ValueError, match="global header"):
+    with pytest.raises(PcapFormatError, match="global header"):
         with PcapReader(short_ghdr):
             pass
 
     bad_link = tmp_path / "bad_link.pcap"
     bad_link.write_bytes(struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 101))
-    with pytest.raises(ValueError, match="link"):
+    with pytest.raises(PcapFormatError, match="link"):
         with PcapReader(bad_link):
             pass
 
     trunc_phdr = tmp_path / "trunc_phdr.pcap"
     ghdr = struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
     trunc_phdr.write_bytes(ghdr + b"\x01\x02\x03")
-    with pytest.raises(ValueError, match="packet header"):
+    with pytest.raises(PcapFormatError, match="packet header"):
         with PcapReader(trunc_phdr) as r:
             list(r)
 
     trunc_payload = tmp_path / "trunc_payload.pcap"
     phdr = struct.pack("<IIII", 1, 2, 50, 50)
     trunc_payload.write_bytes(ghdr + phdr + b"\x00" * 10)
-    with pytest.raises(ValueError, match="packet data"):
+    with pytest.raises(PcapFormatError, match="packet data"):
         with PcapReader(trunc_payload) as r:
             list(r)
+
+
+def test_pcap_lifecycle_misuse_raises_typed_state_errors(tmp_path: Path) -> None:
+    """Given a closed reader or writer, misuse raises PcapStateError."""
+    with pytest.raises(PcapStateError, match="not open"):
+        PcapReader(tmp_path / "unused.pcap").header
+    with pytest.raises(PcapStateError, match="opened before iteration"):
+        list(PcapReader(tmp_path / "unused.pcap"))
+    with pytest.raises(PcapStateError, match="PcapWriter is not open"):
+        PcapWriter(tmp_path / "unused.pcap").write(
+            RawPacket(ts_sec=0, ts_usec=0, orig_len=0, data=b"")
+        )

@@ -1,8 +1,12 @@
+"""Tests for bidirectional flow tracking and per-flow DPI decisions."""
+
+from __future__ import annotations
+
 import socket
 import struct
 
 from dpi_engine.flow_table import FlowTable
-from dpi_engine.models import AppType, ConnectionState, PacketAction, RawPacket
+from dpi_engine.models import AppType, ConnectionState, PacketAction, ParsedPacket, RawPacket
 from dpi_engine.parser import PROTO_TCP, PROTO_UDP, TCP_ACK, TCP_FIN, TCP_PSH, TCP_SYN, PacketParser
 from dpi_engine.rules import RuleManager
 
@@ -16,7 +20,7 @@ def _tcp_pkt(
     flags: int,
     payload: bytes = b"",
     ts_sec: int = 100,
-) -> object:
+) -> ParsedPacket:
     tcp_hdr = struct.pack("!HHIIBBHHH", sport, dport, 1, 1, 5 << 4, flags, 65535, 0, 0)
     total_len = 20 + len(tcp_hdr) + len(payload)
     ip_hdr = struct.pack(
@@ -36,7 +40,7 @@ def _tcp_pkt(
     return PacketParser.parse(pid, RawPacket(ts_sec, pid * 10, len(frame), frame))
 
 
-def _udp_pkt(pid: int, src_ip: str, dst_ip: str, sport: int, dport: int, payload: bytes) -> object:
+def _udp_pkt(pid: int, src_ip: str, dst_ip: str, sport: int, dport: int, payload: bytes) -> ParsedPacket:
     udp_hdr = struct.pack("!HHHH", sport, dport, 8 + len(payload), 0)
     ip_hdr = struct.pack(
         "!BBHHHBBH4s4s",
@@ -79,7 +83,7 @@ def _dns_query(domain: str) -> bytes:
     return header + qname + struct.pack("!HH", 1, 1)
 
 
-def test_bidirectional_flow_tracking_and_flow_level_blocking():
+def test_bidirectional_flow_tracking_and_flow_level_blocking() -> None:
     table = FlowTable()
     rules = RuleManager()
     rules.add_app("YouTube")
@@ -118,7 +122,7 @@ def test_bidirectional_flow_tracking_and_flow_level_blocking():
     assert len(table.connections) == 1
 
 
-def test_dns_domain_blocking_and_unblocked_tcp_close():
+def test_dns_domain_blocking_and_unblocked_tcp_close() -> None:
     table = FlowTable()
     rules = RuleManager()
     rules.add_domain("tiktok")

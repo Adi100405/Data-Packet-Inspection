@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from dpi_engine.models import AppType
-from dpi_engine.rules import RuleManager
+from dpi_engine.rules import RuleError, RuleManager
 
 
 def _ip(addr: str) -> int:
@@ -55,10 +55,15 @@ def test_rule_manager_from_json_and_validation(tmp_path: Path):
 
     bad_cfg = tmp_path / "bad.json"
     bad_cfg.write_text(json.dumps({"blocked_apps": ["NoSuchApp"]}), encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(RuleError):
         RuleManager.from_json(bad_cfg)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(RuleError) as ip_error:
         rules.add_ip("not-an-ip")
-    with pytest.raises(ValueError):
+    assert ip_error.value.rule == "not-an-ip"
+
+    with pytest.raises(RuleError):
         rules.add_domain("   ")
+
+    with pytest.raises(RuleError):
+        RuleManager.from_json(tmp_path / "missing.json")

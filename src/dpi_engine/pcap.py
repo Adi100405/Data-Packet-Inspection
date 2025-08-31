@@ -5,6 +5,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 from pathlib import Path
+from types import TracebackType
 from typing import BinaryIO, Iterator
 
 from dpi_engine.models import RawPacket
@@ -19,6 +20,19 @@ _MAGIC_MAP: dict[bytes, tuple[str, bool]] = {
     b"\x4d\x3c\xb2\xa1": ("<", True),   # Little-endian nanosecond (0xA1B23C4D)
     b"\xa1\xb2\x3c\x4d": (">", True),   # Big-endian nanosecond (0xA1B23C4D)
 }
+
+
+class PcapFormatError(ValueError):
+    """Raised when a capture is truncated or uses an unsupported PCAP format."""
+
+    def __init__(self, path: Path, detail: str) -> None:
+        super().__init__(f"Invalid PCAP file {path}: {detail}")
+        self.path = path
+        self.detail = detail
+
+
+class PcapStateError(RuntimeError):
+    """Raised when a reader or writer is used outside its open lifecycle."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +76,7 @@ class PcapReader:
     def header(self) -> PcapGlobalHeader:
         """Return the parsed PCAP global header (requires opened reader)."""
         if self._header is None:
-            raise RuntimeError("PcapReader is not open")
+            raise PcapStateError("PcapReader is not open")
         return self._header
 
     def open(self) -> "PcapReader":
@@ -70,28 +84,31 @@ class PcapReader:
         if self._fp is not None:
             return self
         fp = self.path.open("rb")
+        opened = False
         try:
-            raw_hdr = fp.read(PCAP_GLOBAL_HEADER_SIZE)
-            if len(raw_hdr) < PCAP_GLOBAL_HEADER_SIZE:
-                raise ValueError(
-                    f"Truncated PCAP global header in {self.path}: "
-                    f"expected {PCAP_GLOBAL_HEADER_SIZE} bytes, got {len(raw_hdr)}"
+            raw_header = fp.read(PCAP_GLOBAL_HEADER_SIZE)
+            if len(raw_header) < PCAP_GLOBAL_HEADER_SIZE:
+                raise PcapFormatError(
+                    self.path,
+                    "truncated global header "
+                    f"(expected {PCAP_GLOBAL_HEADER_SIZE} bytes, got {len(raw_header)})",
                 )
-            magic_bytes = raw_hdr[:4]
+            magic_bytes = raw_header[:4]
             magic_info = _MAGIC_MAP.get(magic_bytes)
             if magic_info is None:
-                raise ValueError(
-                    f"Unsupported or invalid PCAP magic number in {self.path}: "
-                    f"0x{magic_bytes.hex()}"
+                raise PcapFormatError(
+                    self.path,
+                    f"unsupported magic number 0x{magic_bytes.hex()}",
                 )
             endian, is_ns = magic_info
             magic, ver_maj, ver_min, thiszone, sigfigs, snaplen, network = struct.unpack(
-                f"{endian}IHHiIII", raw_hdr
+                f"{endian}IHHiIII", raw_header
             )
             if network != LINKTYPE_ETHERNET:
-                raise ValueError(
-                    f"Unsupported PCAP link type {network} in {self.path}; "
-                    f"only Ethernet ({LINKTYPE_ETHERNET}) is supported"
+                raise PcapFormatError(
+                    self.path,
+                    f"unsupported link type {network}; only Ethernet "
+                    f"({LINKTYPE_ETHERNET}) is supported",
                 )
             self._header = PcapGlobalHeader(
                 magic_number=magic,
@@ -106,10 +123,11 @@ class PcapReader:
             )
             self._pkt_struct = struct.Struct(f"{endian}IIII")
             self._fp = fp
+            opened = True
             return self
-        except Exception:
-            fp.close()
-            raise
+        finally:
+            if not opened:
+                fp.close()
 
     def close(self) -> None:
         """Close the underlying file stream."""
@@ -120,12 +138,17 @@ class PcapReader:
     def __enter__(self) -> "PcapReader":
         return self.open()
 
-    def __exit__(self, exc_type: object, exc_val: object, exc_tb: object) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     def __iter__(self) -> Iterator[RawPacket]:
         if self._fp is None or self._pkt_struct is None:
-            raise RuntimeError("PcapReader must be opened before iteration")
+            raise PcapStateError("PcapReader must be opened before iteration")
         fp = self._fp
         pkt_struct = self._pkt_struct
         while True:
@@ -133,16 +156,17 @@ class PcapReader:
             if not raw_pkt_hdr:
                 break
             if len(raw_pkt_hdr) < PCAP_PACKET_HEADER_SIZE:
-                raise ValueError(
-                    f"Truncated PCAP packet header in {self.path}: "
-                    f"expected {PCAP_PACKET_HEADER_SIZE} bytes, got {len(raw_pkt_hdr)}"
+                raise PcapFormatError(
+                    self.path,
+                    "truncated packet header "
+                    f"(expected {PCAP_PACKET_HEADER_SIZE} bytes, got {len(raw_pkt_hdr)})",
                 )
             ts_sec, ts_usec, incl_len, orig_len = pkt_struct.unpack(raw_pkt_hdr)
             data = fp.read(incl_len)
             if len(data) < incl_len:
-                raise ValueError(
-                    f"Truncated PCAP packet data in {self.path}: "
-                    f"expected {incl_len} bytes, got {len(data)}"
+                raise PcapFormatError(
+                    self.path,
+                    f"truncated packet data (expected {incl_len} bytes, got {len(data)})",
                 )
             yield RawPacket(ts_sec=ts_sec, ts_usec=ts_usec, orig_len=orig_len, data=data)
 
@@ -162,18 +186,20 @@ class PcapWriter:
             return self
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fp = self.path.open("wb")
+        opened = False
         try:
             fp.write(self.header.pack())
             self._fp = fp
+            opened = True
             return self
-        except Exception:
-            fp.close()
-            raise
+        finally:
+            if not opened:
+                fp.close()
 
     def write(self, packet: RawPacket) -> None:
         """Write a single RawPacket record to the output PCAP file."""
         if self._fp is None:
-            raise RuntimeError("PcapWriter is not open")
+            raise PcapStateError("PcapWriter is not open")
         self._fp.write(
             self._pkt_struct.pack(
                 packet.ts_sec,
@@ -193,5 +219,10 @@ class PcapWriter:
     def __enter__(self) -> "PcapWriter":
         return self.open()
 
-    def __exit__(self, exc_type: object, exc_val: object, exc_tb: object) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.close()

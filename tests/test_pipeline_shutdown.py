@@ -11,7 +11,7 @@ from typing import Callable
 import pytest
 
 from dpi_engine.models import PacketAction
-from dpi_engine.pcap import PcapReader, PcapWriter
+from dpi_engine.pcap import PcapFormatError, PcapReader, PcapWriter
 from dpi_engine.pipeline import (
     EngineResult,
     MultiThreadedEngine,
@@ -43,7 +43,7 @@ def test_multi_threaded_engine_propagates_truncated_capture_and_stops_workers(
     engine = MultiThreadedEngine(RuleManager(), num_lbs=2, fps_per_lb=2, queue_size=1)
 
     workers_before = set(_live_worker_threads())
-    with pytest.raises(ValueError, match="Truncated PCAP"):
+    with pytest.raises(PcapFormatError, match="truncated packet header"):
         run_engine_bounded(engine, in_pcap, out_pcap)
     assert set(_live_worker_threads()) - workers_before == set()
 

@@ -99,7 +99,7 @@ src/dpi_engine/
 scripts/
     generate_test_pcap.py   deterministic multi-app capture generator
     benchmark.py            single vs multi-threaded throughput comparison
-tests/                      92 tests (parser, PCAP, flows, rules, engines,
+tests/                      93 tests (parser, PCAP, flows, rules, engines,
                             failure/shutdown contracts, reports, CLI, scripts)
 ```
 
@@ -320,7 +320,7 @@ architecture path.
 .venv\Scripts\python -m pytest -v
 ```
 
-92 tests, all passing (about 10 seconds including the subprocess script tests):
+93 tests, all passing (about 10 seconds including the subprocess script tests):
 
 - PCAP round-trip (little/big endian, nanosecond magic, truncation errors)
 - Ethernet/VLAN/IPv4/TCP/UDP parsing and malformed-frame safety

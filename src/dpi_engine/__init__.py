@@ -11,6 +11,7 @@ from dpi_engine.models import (
     RawPacket,
     ThreadStats,
 )
+from dpi_engine.pcap import PcapFormatError, PcapReader, PcapStateError, PcapWriter
 from dpi_engine.pipeline import (
     EngineResult,
     MultiThreadedEngine,
@@ -21,6 +22,7 @@ from dpi_engine.report import (
     format_terminal_report,
     write_json_report,
 )
+from dpi_engine.rules import RuleError, RuleManager
 
 __version__ = "0.1.0"
 
@@ -34,7 +36,13 @@ __all__ = [
     "MultiThreadedEngine",
     "PacketAction",
     "ParsedPacket",
+    "PcapFormatError",
+    "PcapReader",
+    "PcapStateError",
+    "PcapWriter",
     "RawPacket",
+    "RuleError",
+    "RuleManager",
     "SingleThreadedEngine",
     "ThreadStats",
     "__version__",
